@@ -65,7 +65,8 @@ module exocol_rce_loop
   use exocol_radiation, only: exocol_rad_tend
   use exocol_config,    only: conv_scheme, moisture_scheme, wind_speed, C_D, surface_water, &
                               cfg_dz_slab => dz_slab, tau_conv, cape_trigger, &
-                              rh_sbm, surface_flux, z0_rough
+                              rh_sbm, surface_flux, z0_rough, &
+                              max_model_days
   use exocol_convadj,   only: convadj_dry, convadj_surface, convadj_moist, &
                               convadj_manabe, convadj_zm, convadj_sbm, &
                               esat, Lvap_T
@@ -289,6 +290,7 @@ contains
 
     ! Model-time tracking and last-snapshot times for adaptive-dt accounting.
     real(r8) :: model_time_days              ! cumulative model time [days]
+    logical  :: hit_time_limit               ! stopped on max_model_days
     real(r8) :: t_window_start               ! model time at start of current window
     real(r8) :: t_last_print                 ! model time of last console print
 
@@ -307,6 +309,7 @@ contains
     dt_days          = dt_max
     dt_outer_days    = dt_max
     model_time_days  = 0._r8
+    hit_time_limit   = .false.
     t_window_start   = 0._r8
     t_last_print     = -print_every_days     ! print at it=1
     converged        = .false.
@@ -731,11 +734,27 @@ contains
         exit
       end if
 
+      ! ---- Optional model-time limit (&exocol_nml::max_model_days) ----
+      ! Checked last, so a step that satisfies either convergence path is still
+      ! reported as converged.  Leaves the column in its current state and
+      ! returns normally, so the caller writes output as usual.
+      if (max_model_days > 0._r8 .and. model_time_days >= max_model_days) then
+        hit_time_limit = .true.
+        exit
+      end if
+
     end do
 
     if (converged) then
       write(*,'(/,a,i0,a,f9.2,a)') &
         ' ExoColumn: converged after ', it, ' steps (', model_time_days, ' model days).'
+    else if (hit_time_limit) then
+      write(*,'(/,a,f9.2,a)') &
+        ' ExoColumn: stopped at the max_model_days limit (', &
+        model_time_days, ' model days) without the convergence test firing.'
+      write(*,'(a)') &
+        '   The state below is whatever the column had reached; check the' // &
+        ' residuals before using it.'
     else
       write(*,'(/,a,i0,a,f9.2,a)') &
         ' ExoColumn: WARNING — not converged after ', nmax, ' steps (', &

@@ -22,8 +22,19 @@ module exocol_config
 !                               'none'       zero ozone everywhere
 !   wind_speed       REAL       5.0          surface wind speed [m/s]
 !   C_D              REAL       1.5e-3       bulk exchange coefficient [-]
-!   msdist           REAL       1.0          planet-star distance factor [AU];
-!                                            TOA stellar flux scales as 1/msdist²
+!   msdist           REAL       1.0          stellar flux divisor; the TOA flux
+!                                            scales as 1/msdist -- LINEARLY, not
+!                                            as an inverse square.  Despite the
+!                                            name, msdist is the SQUARE of the
+!                                            planet-star distance, (d/d0)^2 in
+!                                            AU^2: ExoRT applies it as
+!                                            sflux_frac = 1./ext_msdist
+!                                            (exo_radiation_mod.F90) and its CAM
+!                                            interface sets ext_msdist = 1/eccf,
+!                                            where eccf is already the
+!                                            inverse-square flux factor.
+!                                            So for a target instellation S,
+!                                            msdist = S0/S, NOT sqrt(S0/S).
 !   dz_slab          REAL       50.0         slab-ocean thickness [m].  Sets the
 !                                            heat capacity H_slab = ρ_w·cp_w·dz_slab
 !                                            and therefore the radiative time
@@ -36,6 +47,24 @@ module exocol_config
 !                               'fixed_vap'  fixed liquid L_v at all T; matches
 !                                            konrad's MoistLapseRate for
 !                                            apples-to-apples comparison.
+!   max_model_days   REAL      -1.0          stop the RCE loop after this much
+!                                            model time even if neither
+!                                            convergence path has fired, then
+!                                            write output normally.  Negative
+!                                            (default) = no limit, so previous
+!                                            results are bit-identical.  Useful
+!                                            for parameter sweeps: a column can
+!                                            reach a steady state the test does
+!                                            not certify (Path A needs
+!                                            max|HR| < 0.01 K/day, which a
+!                                            convecting column never reaches;
+!                                            Path B's |<TOA>| < 0.1 W/m2 can be
+!                                            held above threshold indefinitely
+!                                            by condensation flicker), and
+!                                            output is written only after the
+!                                            loop returns -- so without a limit
+!                                            the run goes to nmax = 200000 steps
+!                                            and is lost entirely if killed.
 !
 ! &exocol_init — cold-start initial conditions (used when input_file is empty)
 !   input_file       CHARACTER  ''           path to an ExoRT-format input.nc.
@@ -121,11 +150,25 @@ module exocol_config
   character(len=32), public, save :: o3_profile      = 'uniform'
   real(r8),          public, save :: wind_speed      = 5.0_r8
   real(r8),          public, save :: C_D             = 1.5e-3_r8
+  ! Stellar flux divisor: TOA flux scales as 1/msdist (linear, NOT 1/msdist^2).
+  ! msdist is the squared distance ratio (d/d0)^2 in AU^2 -- see the note in
+  ! the header block.  For a target instellation S: msdist = S0/S.
   real(r8),          public, save :: msdist          = 1.0_r8
   real(r8),          public, save :: dz_slab         = 50.0_r8
   real(r8),          public, save :: tau_conv        = 3600.0_r8  ! ZM/SBM relaxation time [s]
   real(r8),          public, save :: cape_trigger    =    0.0_r8  ! CAPE activation threshold [J/kg]
   real(r8),          public, save :: rh_sbm          =    0.7_r8  ! SBM reference relative humidity [-]
+
+  ! Wall-clock-friendly stop for the RCE loop: end the run after this much
+  ! model time even if neither convergence path has fired, then write output
+  ! normally.  Negative (the default) = no limit, so every previous result is
+  ! bit-identical.  Intended for parameter sweeps, where a column can reach a
+  ! steady state that the convergence test does not certify -- Path A needs
+  ! max|HR| < 0.01 K/day, which a convectively active column never reaches, and
+  ! Path B's |<TOA>| < 0.1 W/m2 can be held above threshold indefinitely by
+  ! condensation flicker.  Without a stop the loop runs to nmax and the run is
+  ! lost if it is killed first, since output is written only after it returns.
+  real(r8),          public, save :: max_model_days  =   -1.0_r8  ! [days]; <0 = unlimited
 
   ! Surface turbulent flux scheme (exocol_surface).
   !   'mos' (default) : simplified Monin-Obukhov similarity (Frierson 2006) —
@@ -167,7 +210,7 @@ module exocol_config
   !   sw_zenith_quad = .true.: replace the single angle with an sw_nquad-point
   !     Gauss-Legendre quadrature over the illuminated hemisphere (Kopparapu 2013
   !     style), yielding the true diurnal/global-mean (Bond) shortwave.  The single
-  !     coszrs is then IGNORED; the TOA insolation is the global mean S0/4 / msdist^2
+  !     coszrs is then IGNORED; the TOA insolation is the global mean S0/4 / msdist
   !     — which EQUALS the coszrs=0.5 single-angle insolation, so enabling the
   !     quadrature changes only the angular distribution (planetary albedo, ASR
   !     shape), not the net incident flux.  Cost: sw_nquad radiation calls per step.
@@ -221,6 +264,21 @@ module exocol_config
   ! vapour pressure is added on top, giving ps ≈ 1 bar for Ts ≈ 280 K but
   ! rising steeply toward the runaway (ps ≈ 2 bar at Ts ≈ 370 K).
   logical,           public, save :: variable_ps      = .false.
+
+  ! When .true. (cold start + variable_ps, standard profile, rh_init < 1): the
+  ! water vapour sitting on top of p_dry is rh_init*esat, not esat.  The
+  ! saturated moist adiabat is integrated exactly as before, then every
+  ! interface pressure is lowered by (1-rh_init)*[esat(T) - esat(t_strato)],
+  ! so T as a function of the NON-CONDENSABLE pressure is unchanged, the
+  ! column's dry mass is p_dry (without this, variable_ps holds
+  ! (1-rh_init)*esat(Ts) of extra dry gas), and ps = p_dry + rh_init*esat(Ts)
+  ! to within (1-rh_init)*esat(t_strato).  The tropospheric vapour is then
+  ! e = rh_init*esat(T) over the background, w = eps*e/(p - e).  Measuring the
+  ! shift from the stratospheric value keeps the stratosphere and model top in
+  ! place.  Default .false. → bit-identical; no effect at rh_init = 1.
+  ! Consistent with an EBM whose moist static energy diffusion uses
+  ! q = rh*esat over p_dry (HEXTOR moistdiff).
+  logical,           public, save :: variable_ps_rh   = .false.
 
   ! When .true. (cold start + variable_ps only): use the Kasting (1988) IHZ
   ! temperature structure, following his actual procedure (p.476, Figs 1,4,6):
@@ -431,11 +489,13 @@ contains
                                   latent_heat_mode, &
                                   surface_flux, z0_rough, surface_water, &
                                   sw_zenith_quad, sw_nquad, &
-                                  flux_only, variable_ps, ihz_profile, &
+                                  flux_only, variable_ps, variable_ps_rh, &
+                                  ihz_profile, &
                                   h2o_inventory_bar, esat_formula, h2o_eos, &
                                   h2o_continuum, cold_trap_phase, &
                                   coldtrap_dT_offset, co2_vmr_total, &
-                                  co2_condense, cp_co2_tdep, solar_file
+                                  co2_condense, cp_co2_tdep, solar_file, &
+                                  max_model_days
     namelist /exocol_init/        input_file, ts, t_strato, p_top, rh_init, &
                                   coszrs, cpdry, asdir, asdif, aldir, aldif
     namelist /exocol_composition/ ps, co2_vmr, ch4_vmr, c2h6_vmr, &
@@ -581,6 +641,7 @@ contains
 
   subroutine announce()
   ! Print the active runtime configuration.
+    use exoplanet_mod, only: shr_const_scon
     select case (trim(adjustl(conv_scheme)))
     case ('dry');    write(*,'(a)') '  Convection scheme : dry adiabatic'
     case ('moist');  write(*,'(a)') '  Convection scheme : moist rh-weighted'
@@ -614,7 +675,12 @@ contains
     case ('rcemip');  write(*,'(a)') '  Ozone profile     : RCEMIP analytic (Wing 2018 / konrad)'
     case ('none');    write(*,'(a)') '  Ozone profile     : none (zero ozone)'
     end select
-    write(*,'(a,f6.3,a)') '  Star distance     : msdist = ', msdist, ' AU'
+    ! msdist divides the flux LINEARLY (it is the squared distance ratio), so
+    ! echo the instellation it actually implies -- 2*shr_const_scon is the full
+    ! stellar constant, since ExoRT's 1-D convention already carries the halving.
+    write(*,'(a,f8.4,a)') '  Star distance     : msdist = ', msdist, ' (= (d/d0)^2, AU^2)'
+    write(*,'(a,f9.2,a)') '    implied instellation S = 2*scon/msdist = ', &
+      2.0_r8 * shr_const_scon / msdist, ' W/m2'
     if (len_trim(solar_file) > 0) then
       write(*,'(3a)') '  Star spectrum     : ', trim(solar_file), ' (override)'
     else
@@ -642,8 +708,13 @@ contains
         ' albedo radiation calls ***'
       write(*,'(3a)') '      sweep output  : ', trim(sweep_outfile)
     end if
-    if (variable_ps) &
+    if (max_model_days > 0._r8) &
+      write(*,'(a,f10.2,a)') '  Max model time    : ', max_model_days, &
+        ' days (RCE loop stops here even if not converged)'
+    if (variable_ps .and. .not. variable_ps_rh) &
       write(*,'(a)') '  *** variable_ps = .true. — ps = p_dry + esat(Ts) (Kopparapu style) ***'
+    if (variable_ps .and. variable_ps_rh) &
+      write(*,'(a)') '  *** variable_ps_rh = .true. — ps = p_dry + rh_init*esat(Ts) (dry mass = p_dry) ***'
     if (ihz_profile) &
       write(*,'(a)') '  *** ihz_profile = .true. — Kasting (1988) IHZ T profile (inventory-based dry/moist switch) ***'
     if (variable_ps) &

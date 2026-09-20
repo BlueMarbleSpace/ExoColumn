@@ -94,6 +94,45 @@ NetCDF profile is read. Calibrated example configurations are in `presets/`.
 Output is written to `iofiles/exocol_out.nc` in ExoRT's `RTprofile_out.nc`
 format.
 
+### Setting the instellation
+
+The TOA stellar flux scales as **1/`msdist`** — linearly, not as an inverse
+square. Despite the name, `&exocol_nml::msdist` is the *squared* distance ratio
+(d/d₀)² in AU², because ExoRT applies it as `sflux_frac = 1./ext_msdist`. For a
+target instellation *S*, set
+
+```
+msdist = S0 / S            ! NOT sqrt(S0/S)
+```
+
+The startup banner echoes the instellation this implies, so the setting can be
+checked at a glance; a `flux_only = .true.` run should give `SWDN(TOA) = S/4` to
+within ~0.1%, the residual being ExoRT's renormalisation of the SED to
+`shr_const_scon` at `swFluxLimit = 0.999`.
+
+### Stopping a run that will not converge
+
+Outside Earth-like conditions the RCE loop can reach a genuine steady state that
+its own convergence test never certifies: Path A requires `max|HR| < 0.01` K/day,
+which a convectively active column never reaches, and Path B's `|⟨TOA⟩| < 0.1`
+W/m² can be held above threshold indefinitely by condensation flicker. Because
+`exocol_out.nc` is written only after the loop returns, such a run killed on a
+wall clock produces no output at all.
+
+`&exocol_nml::max_model_days` stops the loop after a set amount of model time and
+returns normally, so the state is still written:
+
+```
+&exocol_nml
+  max_model_days = 6000.0     ! stop here even if the test never fires
+/
+```
+
+It defaults to −1 (unlimited), and the check sits after both convergence tests,
+so runs that do not set it are unaffected and a genuinely converged step is still
+reported as converged. Judge a run stopped this way on its TOA residual rather
+than on whether the internal test fired.
+
 ### Flux tables
 
 Setting `&exocol_sweep::sweep_mode` replaces the RCE loop with a sweep over

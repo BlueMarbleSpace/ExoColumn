@@ -50,6 +50,7 @@ module exocol_coldstart
                             co2_vmr, ch4_vmr, c2h6_vmr,           &
                             h2_vmr,  n2_vmr,  o3_vmr, o2_vmr,     &
                             ar_vmr,  o3_profile, variable_ps, ihz_profile, &
+                            variable_ps_rh,                        &
                             h2o_inventory_bar, h2o_eos,            &
                             co2_condense, cp_co2_tdep,             &
                             coldtrap_dT_offset, co2_vmr_total,     &
@@ -110,6 +111,9 @@ contains
     ! emulation): the adiabat crossing of T = t_strato + offset.
     real(r8) :: T_trapsamp, p_trapsamp, T_freeze_dry
     real(r8) :: f_h2o_k   ! layer H2O mole fraction of total air (co2_vmr_total)
+    ! variable_ps_rh: sub-saturated vapour on the dry-pressure coordinate
+    logical  :: shift_rh
+    real(r8) :: es_strat_rh
     character(len=4) :: dry_name(7)
     ! Kasting IHZ dry-adiabat variables (initialised to safe no-dry-layer defaults)
     real(r8) :: f_vmr, Mw_mix, w_h2o, Rv, R_mix, cp_h2o_steam, cp_mix, kappa_mix
@@ -504,6 +508,33 @@ contains
       tmid(k) = 0.5_r8 * (T_at_int(k) + T_at_int(k+1))
     end do
 
+    ! variable_ps_rh (see exocol_config): the adiabat above was integrated for a
+    ! saturated column, whose non-condensable pressure is p - esat(T).  Lower
+    ! each interface by (1-rh_init)*[esat(T) - esat(t_strato)] so that the
+    ! same T(p_n) carries rh_init*esat of vapour instead: dry mass p_dry, surface
+    ! pressure p_dry + rh_init*esat(Ts).  Both p_n and esat(T) increase
+    ! downward, so the interfaces stay ordered; the stratosphere (T = t_strato)
+    ! and its cold point do not move.
+    shift_rh = variable_ps .and. variable_ps_rh .and. rh_init < 1._r8 .and. &
+               (.not. ihz_profile) .and. cs_ts > t_strato
+    if (shift_rh) then
+      es_strat_rh = esat(t_strato)
+      do k = 1, pverp
+        pint(k) = pint(k) - (1._r8 - rh_init) * &
+                  max(min(esat(T_at_int(k)), p_h2o_inv) - es_strat_rh, 0._r8)
+      end do
+      do k = 1, pver
+        pmid(k) = 0.5_r8 * (pint(k) + pint(k+1))
+        pdel(k) = pint(k+1) - pint(k)
+      end do
+      if (p_trapsamp > 0._r8) p_trapsamp = p_trapsamp - (1._r8 - rh_init) * &
+        max(min(esat(T_trapsamp), p_h2o_inv) - es_strat_rh, 0._r8)
+      ps_use = pint(pverp)
+      write(*,'(a,f5.2,a,f9.2,a)') &
+        '    variable_ps_rh: vapour = ', rh_init, ' x esat  →  ps = ', &
+        ps_use/100._r8, ' hPa'
+    end if
+
     write(*,'(a,f6.1,a,f6.1,a)') &
       '    T profile  : ts = ', cs_ts, ' K  →  TOA tint(1) = ', tint(1), ' K'
 
@@ -569,6 +600,11 @@ contains
         ! constant at the inventory-set value.  In the moist layer, h2ommr = rh·qsat.
         if (ihz_profile .and. (.not. surface_saturated) .and. k >= k_cond) then
           h2ommr(k) = h2ommr_dry
+        else if (shift_rh) then
+          ! vapour pressure rh*esat over the background p - rh*esat
+          es_k      = min(rh_init * esat(tmid(k)), 0.99_r8 * pmid(k))
+          w_k       = eps_wv * es_k / (pmid(k) - es_k)     ! dry mass mixing ratio
+          h2ommr(k) = w_k / (1._r8 + w_k)                  ! → moist specific humidity
         else
           es_k      = min(esat(tmid(k)), 0.99_r8 * pmid(k))
           qsat_k    = eps_wv * es_k / (pmid(k) - es_k)     ! dry mass mixing ratio
