@@ -99,6 +99,13 @@ PVER ?= 70
 # the planetary-mass HZ runs (reference/planet_mass):  make PVER=200 EXO_G=17.93
 EXO_G ?= 9.80616
 
+# Diagnostic only: cap the temperature used for every opacity-table lookup
+# (line k-coefficients, MT_CKD/BPS continuum, CIA) at OPACITY_TMAX kelvin, below
+# ExoRT's 500 K table top.  Empty (the default) applies no cap and the build is
+# bit-identical.  Used to test how the post-runaway OLR rise depends on the
+# table ceiling (reference/moist_runaway/README.md):  make PVER=200 OPACITY_TMAX=450
+OPACITY_TMAX ?=
+
 # Generate sys_rootdir.F90 with the local EXORT_ROOT path, replacing ExoRT's
 # hardcoded machine-specific path.  Runs on every make invocation (fast).
 # The generated file is machine-specific and is not committed to version control.
@@ -128,7 +135,7 @@ $(shell sed -E \
 # Same local-copy pattern as exoplanet_mod above; ExoRT's source is preserved.
 # The patches are anchored to explicit lines and the script exits non-zero
 # (printing ERROR) if any anchor disappears in a future ExoRT update.
-PATCH_EXORT_LOG := $(shell python3 $(BUILD_DIR)/patch_exort.py $(SPEC_DIR) $(EXCOL_DIR) 2>&1)
+PATCH_EXORT_LOG := $(shell python3 $(BUILD_DIR)/patch_exort.py $(SPEC_DIR) $(EXCOL_DIR) $(OPACITY_TMAX) 2>&1)
 # Success requires the positive PATCH_OK sentinel; its absence (anchor miss,
 # python exception, or missing python3 → empty log) is a hard failure.
 ifeq ($(findstring PATCH_OK,$(PATCH_EXORT_LOG)),)

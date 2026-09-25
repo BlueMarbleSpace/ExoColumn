@@ -181,6 +181,13 @@ scratch.
 | 7 — Habitable zone vs. stellar type and mass | `reference/habitablezone/hz_figure7.py` | `reference/habitablezone/hz_figure7.pdf` |
 | 8 — Habitable zone vs. planetary mass | `reference/planet_mass/hz_mass.py` | `reference/planet_mass/hz_mass.pdf` |
 
+Two sensitivity tests quoted in the revised text are also reproducible:
+
+| Test | Script | Notes |
+|------|--------|-------|
+| Earth stratosphere with Clima's ozone, and with none | `reference/earth/ozone_sensitivity.py` | `o3_profile = 'clima'` / `'none'`; `PVER=70` |
+| Onset of the post-runaway OLR rise vs. opacity-table ceiling | `reference/moist_runaway/hz_inner.py` | build with `OPACITY_TMAX`; see `reference/moist_runaway/README.md` |
+
 The habitable-zone boundary coefficients tabulated in the paper are written by
 `reference/habitablezone/hz_figure7.py` to
 `reference/habitablezone/hz_coefficients.{txt,tex}`.

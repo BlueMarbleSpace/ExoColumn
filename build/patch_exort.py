@@ -226,6 +226,19 @@ def patch_initialize(text):
 
 # --------------------------------------------------------------------------
 
+CALC_TEMP_ANCHOR = "      temperature = tmid(ik)              ! actual temperature [K]"
+
+
+def cap_opacity_temperature(text, tmax):
+    """Diagnostic OPACITY_TMAX build: every opacity-table lookup in calc_opd
+    (line k, continuum, CIA) takes its temperature from `temperature`, so capping
+    it there caps them all."""
+    return replace_once(
+        text, CALC_TEMP_ANCHOR,
+        f"      temperature = min(tmid(ik), {tmax:.1f}_r8)  ! OPACITY_TMAX diagnostic cap [K]",
+        "calc_opd:opacity-tmax")
+
+
 JOBS = [
     ("calc_opd_mod.F90", patch_calc_opd),
     ("radgrid.F90", patch_radgrid),
@@ -234,10 +247,11 @@ JOBS = [
 
 
 def main(argv):
-    if len(argv) != 3:
-        print("ERROR: usage: patch_exort.py <spec_dir> <out_dir>", file=sys.stderr)
+    if len(argv) not in (3, 4):
+        print("ERROR: usage: patch_exort.py <spec_dir> <out_dir> [opacity_tmax_K]", file=sys.stderr)
         return 2
     spec_dir, out_dir = argv[1], argv[2]
+    tmax = float(argv[3]) if len(argv) == 4 else None
     try:
         for fname, patch_fn in JOBS:
             src = os.path.join(spec_dir, fname)
@@ -246,6 +260,8 @@ def main(argv):
             with open(src, "r") as fh:
                 text = fh.read()
             patched = patch_fn(text)
+            if tmax is not None and fname == "calc_opd_mod.F90":
+                patched = cap_opacity_temperature(patched, tmax)
             with open(dst, "w") as fh:
                 fh.write(patched)
     except PatchError as exc:
@@ -253,7 +269,8 @@ def main(argv):
         return 1
     # Positive success sentinel: the Makefile treats its ABSENCE as failure, so
     # a missing python3 (empty log) or an exception are both caught.
-    print("PATCH_OK: generated calc_opd_mod.F90, radgrid.F90, initialize_rad_mod_1D.F90 (clamp + BPS toggle)")
+    print("PATCH_OK: generated calc_opd_mod.F90, radgrid.F90, initialize_rad_mod_1D.F90 (clamp + BPS toggle)"
+          + (f" + OPACITY_TMAX={tmax:g} K" if tmax is not None else ""))
     return 0
 
 

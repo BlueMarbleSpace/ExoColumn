@@ -322,6 +322,41 @@ Configuration).
   convention**; the moist-GH/runaway gaps vs Kopparapu are entirely the
   radiation offsets (LW: see below; SW: near-IR H₂O absorption/albedo).
 
+## Post-runaway rise: what sets its onset (revision, 2026-09)
+
+Above Ts ≈ 1750 K ExoColumn's F_IR rises well before Clima's.  Onset, taken as
+the first Ts with F_IR > 300 W/m² (raw curve, PVER = 200):
+
+| case | onset Ts | F_IR at 2000 K |
+|---|---|---|
+| ExoColumn MT_CKD, 500 K table top (published) | 1775 K | 493 W/m² |
+| ExoColumn MT_CKD, `OPACITY_TMAX=450` | 1800 K | 435 W/m² |
+| ExoColumn MT_CKD, `OPACITY_TMAX=400` | 1830 K | 374 W/m² |
+| ExoColumn BPS, 500 K table top (published) | 1880 K | 411 W/m² |
+| Clima (Kopparapu et al. 2013) | 2050 K | 299 W/m² |
+
+- The **continuum** accounts for ~100 K of the offset (MT_CKD → BPS).
+- The **table ceiling does not explain it**: lowering ExoRT's opacity ceiling
+  *delays* the rise, so Clima's higher (600 K) ceiling would, if anything, move
+  it earlier.
+- The remaining ~170 K is most plausibly the near-IR H₂O **line data** (Clima's
+  2013 k-coefficients include HITEMP-2010 hot lines; ExoRT uses HITRAN-2016).
+  This last attribution is inferred, not tested here.
+
+To reproduce the capped rows (the cap applies to every opacity-table lookup in
+`calc_opd`: line k, continuum and CIA), build with the diagnostic option and
+sweep the hot end:
+
+```bash
+cd build && make clean && make PVER=200 OPACITY_TMAX=450 && cd ..
+HZ_BPS=0 HZ_TRAP_EMU=0 HZ_TS_MIN=1000 HZ_TS_MAX=2500 HZ_TS_STEP=10 \
+  HZ_TAG_SUFFIX=_ceil450 python reference/moist_runaway/hz_inner.py
+```
+
+The results are cached as `hz_inner_nonideal_ceil{450,400}.npz`.  Rebuild with
+plain `make PVER=200` afterwards: the default build applies no cap and is
+bit-identical to the published sweep.
+
 ## Caveats
 
 - **k-table ceiling:** ExoRT's n68 k-tables have a hardcoded 500 K temperature
