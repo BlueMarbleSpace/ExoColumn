@@ -19,6 +19,7 @@ module exocol_ozone
   private
   public :: set_earth_o3_profile
   public :: set_rcemip_o3_profile
+  public :: set_clima_o3_profile
 
   ! Local copy of O3 molecular weight [g/mol] — matches exocol_config::MW_O3.
   real(r8), parameter :: MW_O3_LOC = 47.998_r8
@@ -105,5 +106,46 @@ contains
     end do
 
   end subroutine set_rcemip_o3_profile
+
+  ! -----------------------------------------------------------------------
+
+  subroutine set_clima_o3_profile(pmid, mwdry, o3mmr)
+  ! Fill o3mmr(pver) with the analytic ozone profile built into Clima
+  ! (atmos CLIMA/SETUP/ozone.f), converted to mass mixing ratio using
+  ! mwdry [g/mol].  The VMR is piecewise linear in z = -log10(p[bar]) through
+  ! the nodes below, constant at 9e-7 above z = 3.5 (0.3 hPa), and floored at
+  ! 1e-9.  It peaks at 6 ppmv at 10 hPa.  Provided so the present-Earth case
+  ! can be run with the same ozone as the Clima comparison profile.
+    real(r8), intent(in)  :: pmid(pver)
+    real(r8), intent(in)  :: mwdry
+    real(r8), intent(out) :: o3mmr(pver)
+
+    integer,  parameter :: NNODE = 8
+    real(r8), parameter :: Z_NODE(NNODE) = &
+      (/ 0.0_r8, 0.5_r8, 1.0_r8, 1.5_r8, 2.0_r8, 2.5_r8, 3.0_r8, 3.5_r8 /)
+    real(r8), parameter :: VMR_NODE(NNODE) = &
+      (/ 3.5e-8_r8, 7.0e-8_r8, 5.0e-7_r8, 3.3e-6_r8, &
+         6.0e-6_r8, 5.0e-6_r8, 2.0e-6_r8, 9.0e-7_r8 /)
+
+    real(r8) :: z, vmr
+    integer  :: k, j
+
+    do k = 1, pver
+      z = -log10(pmid(k) / 1.0e5_r8)
+      if (z >= Z_NODE(NNODE)) then
+        vmr = VMR_NODE(NNODE)
+      else
+        ! Clima extrapolates its first segment below z = 0 (p > 1 bar).
+        j = 1
+        do while (j < NNODE - 1 .and. z > Z_NODE(j+1))
+          j = j + 1
+        end do
+        vmr = VMR_NODE(j) + (VMR_NODE(j+1) - VMR_NODE(j)) &
+              * (z - Z_NODE(j)) / (Z_NODE(j+1) - Z_NODE(j))
+      end if
+      o3mmr(k) = max(vmr, 1.0e-9_r8) * MW_O3_LOC / mwdry
+    end do
+
+  end subroutine set_clima_o3_profile
 
 end module exocol_ozone

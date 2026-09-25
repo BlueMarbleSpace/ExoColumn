@@ -19,6 +19,7 @@ module exocol_config
 !   o3_profile       CHARACTER  'uniform'    well-mixed scalar from o3_vmr (default)
 !                               'earth'      mid-latitude climatological profile
 !                               'rcemip'     RCEMIP analytic (Wing 2018 / konrad)
+!                               'clima'      Clima's built-in analytic profile
 !                               'none'       zero ozone everywhere
 !   wind_speed       REAL       5.0          surface wind speed [m/s]
 !   C_D              REAL       1.5e-3       bulk exchange coefficient [-]
@@ -578,7 +579,7 @@ contains
 
     ! Validate o3_profile
     select case (trim(adjustl(o3_profile)))
-    case ('uniform','earth','rcemip','none')
+    case ('uniform','earth','rcemip','clima','none')
       ! ok
     case default
       write(*,'(3a)') &
@@ -673,6 +674,7 @@ contains
     case ('uniform'); write(*,'(a)') '  Ozone profile     : uniform (from o3_vmr)'
     case ('earth');   write(*,'(a)') '  Ozone profile     : Earth mid-latitude climatology'
     case ('rcemip');  write(*,'(a)') '  Ozone profile     : RCEMIP analytic (Wing 2018 / konrad)'
+    case ('clima');   write(*,'(a)') '  Ozone profile     : Clima analytic (atmos ozone.f)'
     case ('none');    write(*,'(a)') '  Ozone profile     : none (zero ozone)'
     end select
     ! msdist divides the flux LINEARLY (it is the squared distance ratio), so
@@ -814,7 +816,8 @@ contains
                             mwdry_col, cpdry_col, pmid, pint, pdel, &
                             co2mmr, ch4mmr, c2h6mmr,    &
                             h2mmr, n2mmr, o3mmr, o2mmr
-    use exocol_ozone, only: set_earth_o3_profile, set_rcemip_o3_profile
+    use exocol_ozone, only: set_earth_o3_profile, set_rcemip_o3_profile, &
+                            set_clima_o3_profile
 
     integer, parameter :: NGAS = 7
     integer, parameter :: ICO2=1, ICH4=2, IC2H6=3, &
@@ -945,6 +948,8 @@ contains
       call set_earth_o3_profile(pmid, mwdry_new, o3mmr)
     case ('rcemip')
       call set_rcemip_o3_profile(pmid, mwdry_new, o3mmr)
+    case ('clima')
+      call set_clima_o3_profile(pmid, mwdry_new, o3mmr)
     case default  ! 'uniform'
       call apply_gas(o3mmr, IO3, gas_set, mmr_new_scalar, mwdry_in, mwdry_new)
     end select

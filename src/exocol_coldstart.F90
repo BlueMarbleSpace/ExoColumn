@@ -64,7 +64,8 @@ module exocol_coldstart
   use exocol_co2,     only: tsat_co2, cp_co2_of_T => cp_co2
   use exocol_steam,   only: steam_dlnTdlnP_sat, steam_dlnTdlnP_dry
   use exocol_iapws95, only: IAPWS_TT, IAPWS_TC   ! triple-point + critical-point T (L-V saturation bounds)
-  use exocol_ozone,   only: set_earth_o3_profile, set_rcemip_o3_profile
+  use exocol_ozone,   only: set_earth_o3_profile, set_rcemip_o3_profile, &
+                            set_clima_o3_profile
 
   implicit none
   private
@@ -644,6 +645,8 @@ contains
       call set_earth_o3_profile(pmid, mwdry_new, o3mmr)
     case ('rcemip')
       call set_rcemip_o3_profile(pmid, mwdry_new, o3mmr)
+    case ('clima')
+      call set_clima_o3_profile(pmid, mwdry_new, o3mmr)
     case default  ! 'uniform'
       o3mmr(:) = mmr_dry(6)
     end select
