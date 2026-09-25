@@ -1,33 +1,36 @@
 # Supplementary ExoRT stellar spectra
 
-The three BT-Settl spectral energy distributions in this directory are used by
-the multi-stellar habitable-zone calculations (`reference/habitablezone/`,
-Figures 6 and 7 of the paper) but are **not yet part of the public
-[ExoRT](https://github.com/storyofthewolf/ExoRT) distribution**:
+The spectral energy distributions in this directory are used by studies run with
+ExoColumn but are **not yet part of the public
+[ExoRT](https://github.com/storyofthewolf/ExoRT) distribution**. They are shipped
+here so that this release is self-contained. All are on the 68-band n68equiv
+grid, normalized to S0 = 1360 W m⁻², and in the same format as ExoRT's own
+`data/solar/*.nc` files (`wav_low`, `wav_high`, `S0`, `solarflux`).
 
-| File | Host star |
-|------|-----------|
-| `btsettl_T2000_g4.5_m0.0_n68.nc` | M dwarf, $T_{\rm eff}$ = 2000 K |
-| `btsettl_T2200_g4.5_m0.0_n68.nc` | M dwarf, $T_{\rm eff}$ = 2200 K |
-| `btsettl_T2400_g4.5_m0.0_n68.nc` | M dwarf, $T_{\rm eff}$ = 2400 K |
+| Files | Made with (ExoRT `tools/`) | Used by |
+|-------|----------------------------|---------|
+| `btsettl_T{2000,2200,2400}_g4.5_m0.0_n68.nc` | `makeStellarSpectrum_fromSED.py` | habitable-zone paper, Figures 6–8 (`reference/habitablezone/`, `reference/planet_mass/`) |
+| `btsettl_T{3050,5084}_g4.5_m0.0_n68.nc` | `makeStellarSpectrum_fromSED.py` | Lazy Modelers stellar-temperature sweep |
+| `bt-settl_{5000,5300,5500,5772,6000,6500,7000}_logg4.5_FeH0_n68.nc` | `makeStellarSpectrum_fromSED.py` | Lazy Modelers stellar-temperature sweep |
+| `blackbody_{T}K_n68.nc`, T = 2000–7200 K | `makeStellarSpectrum_blackbody.py` | Lazy Modelers stellar-temperature sweep |
 
-They extend ExoRT's host-star ladder below its previous 2600 K floor. Each is a
-BT-Settl model atmosphere (log g = 4.5, [Fe/H] = 0) binned onto the 68-band
-n68equiv grid with ExoRT's `makeStellarSpectrum_fromSED.py`, in the same format
-as ExoRT's own `data/solar/*.nc` files (`wav_low`, `wav_high`, `S0`,
-`solarflux`).
+BT-Settl spectra are model atmospheres with log g = 4.5 and [Fe/H] = 0.
+Blackbody spectra are Planck curves at the stated temperature.
 
-They are shipped here so that this release is self-contained and the coolest
-three M-dwarf points in Figures 6 and 7 can be reproduced. **Copy them into your
-ExoRT tree before running the multi-stellar sweeps:**
+**Copy them into your ExoRT tree before running any of these cases:**
 
 ```bash
-cp data/exort_extra/*.nc "$EXORT_ROOT"/data/solar/     # default EXORT_ROOT=/models/ExoRT
+cp -n data/exort_extra/*.nc "$EXORT_ROOT"/data/solar/     # default EXORT_ROOT=/models/ExoRT
 ```
 
-This is the only step in ExoColumn that writes into ExoRT. It adds new files and
-modifies none, so the read-only policy for ExoRT source is preserved. Once these
-SEDs are merged upstream into ExoRT, this directory can be removed.
+This is the only step in ExoColumn that writes into ExoRT. `cp -n` adds new
+files and never replaces existing ones, so ExoRT's own spectra, including its
+`blackbody_{3000,3400}K_n68.nc`, are left untouched and the read-only policy for
+ExoRT is preserved. The SAMOSA cases (3000 K blackbody host) were run with a
+regenerated copy of ExoRT's `blackbody_3000K_n68.nc` that differs from the
+distributed file by at most 4 × 10⁻⁶ in relative band flux, which is negligible.
 
-All other host-star spectra used in the paper (2600–7200 K, plus the n84 F-star
-SED) are already distributed with ExoRT and require no action.
+The remaining host-star spectra used by these studies (the Sun, the other
+BT-Settl stars from 2600 K, and the n84 F-star SED) are already distributed with
+ExoRT and require no action. Once these SEDs are merged upstream into ExoRT, this
+directory can be removed.

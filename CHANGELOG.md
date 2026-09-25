@@ -6,9 +6,11 @@ results change, the minor version when capabilities are added.
 
 ## [1.1.0] — 2026-09-25
 
-Accompanies the revised manuscript of Haqq-Misra, Wolf & Kopparapu. Adds
-capabilities only: with default settings every result is bit-for-bit identical
-to v1.0.0, including all published figures and habitable-zone coefficients.
+The version used for three studies: the revised habitable-zone paper
+(Haqq-Misra, Wolf & Kopparapu), the ExoColumn cases of the SAMOSA exoMIP, and
+the Lazy Modelers stellar-temperature sweep. Adds capabilities only: with
+default settings every result is bit-for-bit identical to v1.0.0, including all
+published figures and habitable-zone coefficients.
 
 ### Added
 
@@ -27,6 +29,10 @@ to v1.0.0, including all published figures and habitable-zone coefficients.
 - `&exocol_nml::variable_ps_rh`: carries sub-saturated water vapour on the
   dry-pressure coordinate when `rh_init < 1` (default off).
 - `&exocol_nml::max_model_days`: stops the RCE loop at a set model time.
+- `data/exort_extra/` now also ships the 44 blackbody (2000–7200 K) and BT-Settl
+  (3050, 5000–7000 K, 5084 K) spectra used by the Lazy Modelers
+  stellar-temperature sweep, which are not in the public ExoRT distribution.
+  The copy instruction is now `cp -n`, so no ExoRT file is ever replaced.
 
 ### Documentation
 

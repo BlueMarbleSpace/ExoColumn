@@ -65,17 +65,19 @@ compile-time settings ExoColumn controls.
 
 ### Supplementary stellar spectra
 
-Three BT-Settl spectral energy distributions used by the multi-stellar
-habitable-zone figures (host stars at 2000, 2200 and 2400 K) are not yet part of
-the public ExoRT distribution, so they ship here instead. Copy them into your
-ExoRT tree once, before running those sweeps:
+Some stellar spectra used with ExoColumn are not yet part of the public ExoRT
+distribution, so they ship here instead: the three coolest BT-Settl hosts
+(2000, 2200 and 2400 K) of the multi-stellar habitable-zone figures, and the
+blackbody and BT-Settl spectra of the Lazy Modelers stellar-temperature sweep.
+Copy them into your ExoRT tree once, before running those cases:
 
 ```bash
-cp data/exort_extra/*.nc "$EXORT_ROOT"/data/solar/     # default: /models/ExoRT
+cp -n data/exort_extra/*.nc "$EXORT_ROOT"/data/solar/     # default: /models/ExoRT
 ```
 
-This adds files to ExoRT and modifies none. See `data/exort_extra/README.md`.
-All other host-star spectra used here are already distributed with ExoRT.
+This adds files to ExoRT and never replaces one. See `data/exort_extra/README.md`
+for the full list. All other host-star spectra used here are already
+distributed with ExoRT.
 
 ## Run
 
@@ -210,7 +212,7 @@ ExoRT at commit `4ba8e44`.
 | `test/` | Unit tests for the IAPWS-95, steam-adiabat, and CO2 modules |
 | `presets/` | Calibrated example namelists |
 | `reference/` | Self-contained validation/HZ cases with data and figures |
-| `data/exort_extra/` | Stellar spectra needed by the figures but not yet in ExoRT |
+| `data/exort_extra/` | Stellar spectra used with ExoColumn but not yet in ExoRT |
 | `CLAUDE.md` | Detailed architecture and developer notes |
 
 ## Citation
