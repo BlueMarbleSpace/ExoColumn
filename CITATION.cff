@@ -18,8 +18,8 @@ authors:
     email: jacob@bmsis.org
     affiliation: "Blue Marble Space, Seattle, WA, USA"
     orcid: "https://orcid.org/0000-0003-4346-2611"
-version: 1.0.0
-date-released: "2026-08-28"
+version: 1.1.0
+date-released: "2026-09-25"
 doi: 10.5281/zenodo.22151365
 identifiers:
   - type: doi

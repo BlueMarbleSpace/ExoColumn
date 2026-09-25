@@ -52,7 +52,7 @@ PROGRAM exocol_driver
 
   ! Release version, echoed in the startup banner so it appears in run logs.
   ! Keep in sync with CITATION.cff / .zenodo.json / CHANGELOG.md on release.
-  character(len=*), parameter :: exocol_version = '1.0.0'
+  character(len=*), parameter :: exocol_version = '1.1.0'
 
   character(len=256) :: output_file = 'iofiles/exocol_out.nc'
 
